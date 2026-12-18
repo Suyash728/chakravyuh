@@ -33,6 +33,20 @@ const MCP_CONFIG_SNIPPET = JSON.stringify(
   2,
 );
 
+const GITHUB_ACTION_YAML = `name: CCPA Rule 4(15) Compliance Gate
+on: [pull_request]
+jobs:
+  chakravyuh-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Chakravyuh Dark-Pattern Gate
+        run: |
+          python3 scripts/chakravyuh_gate.py \\
+            --api http://localhost:8787 \\
+            --target http://127.0.0.1:3000/sandbox/compliant \\
+            --out dossier.json`;
+
 export function DossierDrawer({
   runId,
   dossier,
@@ -47,6 +61,8 @@ export function DossierDrawer({
   const [busy, setBusy] = useState<boolean>(false);
   const [copiedJson, setCopiedJson] = useState<boolean>(false);
   const [copiedMcp, setCopiedMcp] = useState<boolean>(false);
+  const [copiedCi, setCopiedCi] = useState<boolean>(false);
+  const [integrationTab, setIntegrationTab] = useState<"badge" | "ci">("badge");
 
   const manifest: Record<string, unknown> = {
     schema_version: dossier.schema_version,
@@ -299,23 +315,77 @@ export function DossierDrawer({
             </div>
           </section>
 
-          <section className="flex flex-col gap-2.5 rounded-3xl bg-[#D6EBFF] p-5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-[#1E3A8A]">
-                Website Badge &amp; IDE /mcp Snippet
-              </h2>
-              <button
-                type="button"
-                onClick={() => void copyText(MCP_CONFIG_SNIPPET, setCopiedMcp)}
-                className="whitespace-nowrap rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]"
+          <section className="flex flex-col gap-3 rounded-3xl bg-[#D6EBFF] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div
+                role="tablist"
+                aria-label="Integration options"
+                className="flex items-center gap-1.5"
               >
-                {copiedMcp ? "Copied /mcp" : "Copy /mcp Config"}
-              </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={integrationTab === "badge"}
+                  onClick={() => setIntegrationTab("badge")}
+                  className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A] ${
+                    integrationTab === "badge"
+                      ? "bg-[#1D4ED8] text-white"
+                      : "bg-white text-[#0F172A]"
+                  }`}
+                >
+                  Badge &amp; IDE /mcp
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={integrationTab === "ci"}
+                  onClick={() => setIntegrationTab("ci")}
+                  className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A] ${
+                    integrationTab === "ci" ? "bg-[#1D4ED8] text-white" : "bg-white text-[#0F172A]"
+                  }`}
+                >
+                  CI / GitHub Action
+                </button>
+              </div>
+              {integrationTab === "badge" ? (
+                <button
+                  type="button"
+                  onClick={() => void copyText(MCP_CONFIG_SNIPPET, setCopiedMcp)}
+                  className="whitespace-nowrap rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]"
+                >
+                  {copiedMcp ? "Copied /mcp" : "Copy /mcp Config"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void copyText(GITHUB_ACTION_YAML, setCopiedCi)}
+                  className="whitespace-nowrap rounded-full bg-[#1D4ED8] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#1E40AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]"
+                >
+                  {copiedCi ? "Copied CI YAML" : "Copy GitHub Action YAML"}
+                </button>
+              )}
             </div>
-            <div className="rounded-2xl bg-white px-4 py-2.5 text-center font-mono text-xs font-bold text-[#15803D]">
-              {dossier.certificate_eligible
-                ? "Rule 4(15) Compliant · Chakravyuh Verified · 0 Issues"
-                : `Remediation Pending · ${dossier.probe_logs.length} Issues`}
+
+            {integrationTab === "badge" ? (
+              <div className="rounded-2xl bg-white px-4 py-2.5 text-center font-mono text-xs font-bold text-[#15803D]">
+                {dossier.certificate_eligible
+                  ? "Rule 4(15) Compliant · Chakravyuh Verified · 0 Issues"
+                  : `Remediation Pending · ${dossier.probe_logs.length} Issues`}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <div className="text-[11px] font-bold text-[#1E3A8A]">
+                  .github/workflows/ccpa-rule4-audit.yml
+                </div>
+                <pre className="overflow-x-auto rounded-2xl bg-white p-3 font-mono text-[11px] leading-relaxed text-[#0F172A]">
+                  {GITHUB_ACTION_YAML}
+                </pre>
+              </div>
+            )}
+
+            <div aria-live="polite" className="sr-only">
+              {copiedCi ? "GitHub Actions compliance gate YAML copied to clipboard." : ""}
+              {copiedMcp ? "IDE MCP configuration copied to clipboard." : ""}
             </div>
           </section>
         </div>

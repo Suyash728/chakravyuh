@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { DossierDrawer, type SignedDossierData } from "@/components/cockpit/DossierDrawer";
 import {
   type AuditRunData,
   JourneyEvidenceCanvas,
@@ -130,5 +131,35 @@ describe("Audit Cockpit components", () => {
     expect(liveRegion).toHaveAttribute("aria-live", "polite");
     expect(screen.getByText("CCPA-02")).toBeInTheDocument();
     expect(screen.getByText("Mode: cached_verified_replay")).toBeInTheDocument();
+  });
+
+  it("switches to CI / GitHub Action tab in DossierDrawer and copies workflow YAML", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    const sampleDossier: SignedDossierData = {
+      schema_version: "1.0",
+      regulation: "India CCPA Rule 4(15) - Effective 2027-01-01",
+      target_url: "http://127.0.0.1:3000/sandbox/compliant",
+      audited_at_utc: "2026-12-18T18:00:00Z",
+      execution_mode: "local_lean",
+      ccpa_13_matrix: [
+        { clause_id: "CCPA-01", name: "False Urgency", status: "PASS", finding_ids: [] },
+      ],
+      probe_logs: [],
+      certificate_eligible: true,
+      sha256: "a".repeat(64),
+    };
+
+    render(<DossierDrawer runId="run-ci-1" dossier={sampleDossier} />);
+    fireEvent.click(screen.getByRole("tab", { name: /CI \/ GitHub Action/i }));
+
+    const copyBtn = screen.getByRole("button", { name: /Copy GitHub Action YAML/i });
+    fireEvent.click(copyBtn);
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText.mock.calls[0][0]).toContain("scripts/chakravyuh_gate.py");
+    expect(
+      await screen.findByText(/GitHub Actions compliance gate YAML copied/i),
+    ).toBeInTheDocument();
   });
 });
