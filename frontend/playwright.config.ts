@@ -22,6 +22,7 @@ export default defineConfig({
       env: {
         LLM_MOCK: "1",
         CORS_ORIGINS: UI_URL,
+        SANDBOX_BASE_URL: UI_URL,
         RATE_LIMIT: "1000/minute",
       },
       reuseExistingServer: false,

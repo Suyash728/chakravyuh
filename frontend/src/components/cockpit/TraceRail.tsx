@@ -53,7 +53,11 @@ export function TraceRail({
           </span>
         </div>
 
-        <div aria-live="polite" className="flex max-h-[540px] flex-col gap-2.5 overflow-y-auto">
+        <div
+          aria-live="polite"
+          aria-label="Audit activity stream"
+          className="flex flex-col gap-2.5"
+        >
           {events.length === 0 ? (
             <div className="rounded-2xl bg-[#EFF3F8] p-4 text-xs text-[#475569]">
               Start an audit to watch live checkout traversal and probe checks stream in.

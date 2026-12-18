@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DossierDrawer, type SignedDossierData } from "@/components/cockpit/DossierDrawer";
 import {
   type AuditRunData,
   JourneyEvidenceCanvas,
@@ -419,10 +420,26 @@ export default function HomePage() {
 
             <div className="flex items-start gap-4">
               {runData ? (
-                <JourneyEvidenceCanvas
-                  run={runData}
-                  focusForensicsOnly={activeTab === "forensics"}
-                />
+                <div className="flex flex-1 flex-col gap-4 min-w-0">
+                  {runData.findings.length === 0 && runData.dossier && (
+                    <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#CEF3DC] px-5 py-3">
+                      <span className="text-sm font-bold text-[#0F5132]">
+                        Zero deceptive patterns detected under India CCPA Rule 4(15).
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("dossier")}
+                        className="shrink-0 whitespace-nowrap rounded-full bg-[#15803D] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#166534] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A]"
+                      >
+                        Rule 4(15) Compliant — Export Signed Dossier
+                      </button>
+                    </div>
+                  )}
+                  <JourneyEvidenceCanvas
+                    run={runData}
+                    focusForensicsOnly={activeTab === "forensics"}
+                  />
+                </div>
               ) : (
                 <section className="card-lift flex flex-1 flex-col gap-3 rounded-3xl border border-[#E2E8F0]/80 bg-white p-6">
                   <h1 className="text-lg font-bold text-[#0F172A]">
@@ -447,13 +464,22 @@ export default function HomePage() {
         )}
 
         {activeTab === "dossier" && (
-          <main className="card-lift flex flex-col gap-3 rounded-3xl border border-[#E2E8F0]/80 bg-white p-6">
-            <h1 className="text-lg font-bold text-[#0F172A]">Compliance Report</h1>
-            <p className="text-sm text-[#475569]">
-              {runData
-                ? `Run ${runData.run_id} completed with ${runData.findings.length} issues (${runData.execution_mode ?? "ready"}).`
-                : "Run an audit on a sample or staging checkout first to inspect its signed compliance report."}
-            </p>
+          <main className="flex flex-col gap-4">
+            {runData && runData.dossier ? (
+              <DossierDrawer
+                runId={runData.run_id}
+                dossier={runData.dossier as unknown as SignedDossierData}
+                onClose={() => setActiveTab("cockpit")}
+              />
+            ) : (
+              <section className="card-lift flex flex-col gap-3 rounded-3xl border border-[#E2E8F0]/80 bg-white p-6">
+                <h1 className="text-lg font-bold text-[#0F172A]">Compliance Report</h1>
+                <p className="text-sm text-[#475569]">
+                  Run an audit on a sample or staging checkout first to inspect its signed
+                  compliance report.
+                </p>
+              </section>
+            )}
           </main>
         )}
       </div>
