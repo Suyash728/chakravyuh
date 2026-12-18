@@ -8,7 +8,7 @@ describe("HomePage", () => {
     expect(screen.getByRole("main")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", {
-        name: /Chakravyuh — CCPA Rule 4\(15\) Behavioral Dark-Pattern Auditor/i,
+        name: /Checkout Fairness & Rule 4\(15\) Checker/i,
       }),
     ).toBeInTheDocument();
   });

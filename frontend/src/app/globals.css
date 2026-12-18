@@ -4,19 +4,26 @@
 
 @layer base {
   :root {
-    --bg-canvas: #f1f5f9;
+    --bg-canvas: #eef2f6;
     --bg-surface: #ffffff;
-    --bg-well: #f8fafc;
-    --bg-tint-info: #eff6ff;
-    --bg-tint-verified: #ecfdf5;
-    --bg-tint-violation: #fef2f2;
-    --border-hairline: #e2e8f0;
+    --bg-well: #eff3f8;
+    --bg-card-sky: #d6ebff;
+    --bg-card-coral: #fadbd8;
+    --bg-card-mint: #cef3dc;
+    --bg-card-amber: #fef0c7;
     --ink-primary: #0f172a;
-    --ink-secondary: #475569;
+    --ink-secondary: #334155;
+    --ink-muted: #475569;
   }
 
   body {
     background-color: var(--bg-canvas);
     color: var(--ink-primary);
   }
+}
+
+.card-lift {
+  box-shadow:
+    0 2px 10px -3px rgba(15, 23, 42, 0.06),
+    0 1px 3px rgba(15, 23, 42, 0.03);
 }

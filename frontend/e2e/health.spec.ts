@@ -6,7 +6,7 @@ test("studio root loads cleanly with zero WCAG AA violations", async ({ page }) 
   await page.goto("/");
   await expect(
     page.getByRole("heading", {
-      name: /Chakravyuh — CCPA Rule 4\(15\) Behavioral Dark-Pattern Auditor/i,
+      name: /Checkout Fairness & Rule 4\(15\) Checker/i,
     }),
   ).toBeVisible();
 

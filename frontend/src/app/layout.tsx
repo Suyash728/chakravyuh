@@ -1,23 +1,24 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { IBM_Plex_Mono, Manrope } from "next/font/google";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
+const manrope = Manrope({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
+const ibmPlexMono = IBM_Plex_Mono({
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
   variable: "--font-mono",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Chakravyuh — CCPA Rule 4(15) Behavioral Dark-Pattern Auditor",
+  title: "Chakravyuh — CCPA Rule 4(15) Checkout Fairness Auditor",
   description:
-    "Autonomous Playwright checkout dark-pattern auditor and India CCPA Rule 4(15) compliance engine.",
+    "Spot hidden checkout fees, pre-ticked add-ons, and fake countdown timers against India CCPA Rule 4(15).",
 };
 
 export default function RootLayout({
@@ -27,7 +28,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${plusJakarta.variable} ${jetbrainsMono.variable} font-sans antialiased`}>
+      <body className={`${manrope.variable} ${ibmPlexMono.variable} font-sans antialiased`}>
         {children}
       </body>
     </html>
