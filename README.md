@@ -39,3 +39,5 @@ Every figure is reproduced locally via `bash scripts/ci-local.sh`:
 | Frontend lint, types & unit tests | `eslint` (`jsx-a11y/strict`), `prettier`, `tsc`, `vitest` | `frontend/src/` |
 | Browser & accessibility audit | Playwright + `@axe-core/playwright` | `frontend/e2e/` |
 | Static security & secret scan | `bandit`, `pip-audit`, `npm audit`, `gitleaks` | `.github/workflows/ci-extra.yml` |
+| Production Lighthouse audit (`next start`) | `lighthouse` (`scripts/lighthouse.sh`) | Performance `100`, Accessibility `100`, Best Practices `96` |
+| Concurrency & verification benchmarks | `Semaphore(1)` + `/api/dossiers/verify` | RSS `150.72 MB` (`local_lean`), p95 verify `0.84 ms` (median `0.68 ms`), `0` zombie Chromium processes |
