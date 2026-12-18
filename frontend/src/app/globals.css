@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: #fafafa;
+    --surface: #ffffff;
+    --border: #e4e4e7;
+    --ink-primary: #09090b;
+    --ink-secondary: #52525b;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--ink-primary);
+  }
+}
