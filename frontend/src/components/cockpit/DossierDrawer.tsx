@@ -65,16 +65,9 @@ export function DossierDrawer({
   const [copiedCi, setCopiedCi] = useState<boolean>(false);
   const [integrationTab, setIntegrationTab] = useState<"badge" | "ci">("badge");
 
-  const manifest: Record<string, unknown> = {
-    schema_version: dossier.schema_version,
-    regulation: dossier.regulation,
-    target_url: dossier.target_url,
-    audited_at_utc: dossier.audited_at_utc,
-    execution_mode: dossier.execution_mode,
-    ccpa_13_matrix: dossier.ccpa_13_matrix,
-    probe_logs: dossier.probe_logs,
-    certificate_eligible: dossier.certificate_eligible,
-  };
+  const manifest: Record<string, unknown> = Object.fromEntries(
+    Object.entries(dossier).filter(([key]) => key !== "sha256"),
+  );
 
   const passCount = dossier.ccpa_13_matrix.filter((row) => row.status === "PASS").length;
 
