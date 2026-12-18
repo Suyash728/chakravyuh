@@ -76,6 +76,7 @@ def build_dossier_manifest(
         "ccpa_13_matrix": matrix,
         "probe_logs": probe_logs,
         "certificate_eligible": len(findings) == 0,
+        "external_bytes_sent": int(run_data.get("external_bytes_sent") or 0),
     }
 
 

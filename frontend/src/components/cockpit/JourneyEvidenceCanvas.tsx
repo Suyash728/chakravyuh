@@ -71,6 +71,7 @@ export type AuditRunData = {
   findings: ProbeFinding[];
   clause_mappings: Record<string, CCPAClauseMapping>;
   patches: Record<string, RemediationPatch>;
+  external_bytes_sent?: number;
   dossier: Record<string, unknown> | null;
   error: string | null;
 };
