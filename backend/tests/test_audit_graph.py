@@ -40,11 +40,11 @@ def test_deceptive_run_emits_sse_and_attaches_clauses_and_patches(client, monkey
     data = _wait_for_run(client, run_id)
     assert data["status"] == "completed"
     assert data["execution_mode"] == "cached_verified_replay"
-    assert len(data["findings"]) == 4
+    assert len(data["findings"]) == 5
 
     clause_ids = {m["clause_id"] for m in data["clause_mappings"].values()}
-    assert clause_ids == {"CCPA-01", "CCPA-02", "CCPA-06", "CCPA-08"}
-    assert len(data["patches"]) == 4
+    assert clause_ids == {"CCPA-01", "CCPA-02", "CCPA-05", "CCPA-06", "CCPA-08"}
+    assert len(data["patches"]) == 5
     for patch in data["patches"].values():
         assert patch["diff_unified"]
 

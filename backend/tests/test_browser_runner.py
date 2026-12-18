@@ -58,9 +58,9 @@ async def test_rss_exceeded_falls_back_to_cached_verified_replay(monkeypatch):
         SANDBOX_BASE,
     )
     assert mode == "cached_verified_replay"
-    assert len(steps) == 3
+    assert len(steps) == 4
     findings = run_all_probes(steps)
-    assert len(findings) == 4
+    assert len(findings) == 5
 
     compliant_steps, compliant_mode = await browser_runner.run_checkout_funnel(
         "http://127.0.0.1:3000/sandbox/compliant",
@@ -115,7 +115,7 @@ async def test_browser_unavailable_falls_back_and_closes_cleanly(monkeypatch, tm
         SANDBOX_BASE,
     )
     assert mode == "cached_verified_replay"
-    assert len(steps) == 3
+    assert len(steps) == 4
     assert closed["context"] is True
     assert closed["browser"] is True
 
@@ -168,4 +168,4 @@ async def test_live_mocked_playwright_traversal_respects_semaphore_and_cdp(monke
         SANDBOX_BASE,
     )
     assert mode == "cdp"
-    assert len(steps) == 3
+    assert len(steps) == 4

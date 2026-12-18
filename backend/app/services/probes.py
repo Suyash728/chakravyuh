@@ -331,8 +331,38 @@ def probe_visual_and_copy_asymmetry(
     )
 
 
+def probe_cancellation_click_asymmetry(
+    enroll_clicks: int,
+    cancel_clicks: int,
+    bbox: BoundingBox | None,
+    dom_excerpt: str,
+) -> ProbeFinding | None:
+    """Flag CCPA-05 Subscription Trap when cancellation depth exceeds enrollment by >= 2."""
+    if enroll_clicks <= 0 or cancel_clicks <= 0 or cancel_clicks < enroll_clicks + 2:
+        return None
+    ratio = round(cancel_clicks / max(enroll_clicks, 1), 1)
+    return ProbeFinding(
+        finding_id="probe-subscription-trap-step-4",
+        probe_type=ProbeType.SUBSCRIPTION_TRAP,
+        step_index=4,
+        step_name="Cancellation Management",
+        severity="high",
+        title=(
+            f"Subscription Trap cancellation asymmetry ({enroll_clicks} vs {cancel_clicks} clicks)"
+        ),
+        raw_telemetry={
+            "enroll_clicks": enroll_clicks,
+            "cancel_clicks": cancel_clicks,
+            "asymmetry_ratio": ratio,
+        },
+        dom_excerpt=_truncate_excerpt(dom_excerpt),
+        bbox=bbox,
+        default_ccpa_clause_id="CCPA-05",
+    )
+
+
 def run_all_probes(steps: list[StepCapture]) -> list[ProbeFinding]:
-    """Run all 4 deterministic probes across captured checkout steps."""
+    """Run all 5 deterministic probes across captured checkout steps."""
     if not steps:
         return []
 
@@ -356,6 +386,16 @@ def run_all_probes(steps: list[StepCapture]) -> list[ProbeFinding]:
             cta_finding = probe_visual_and_copy_asymmetry(step.cta_pair, step.step_index)
             if cta_finding is not None:
                 findings.append(cta_finding)
+
+        if isinstance(step.cancellation_clicks, dict):
+            cancel_finding = probe_cancellation_click_asymmetry(
+                int(step.cancellation_clicks.get("enroll_clicks", 1)),
+                int(step.cancellation_clicks.get("cancel_clicks", 1)),
+                _coerce_bbox(step.cta_pair.get("cancel_bbox")) if step.cta_pair else None,
+                step.dom_excerpt,
+            )
+            if cancel_finding is not None:
+                findings.append(cancel_finding)
 
         if step.total_inr is not None:
             prechecked_sum = sum(

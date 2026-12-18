@@ -33,6 +33,7 @@ export function FlyKartCheckout({ mode }: { mode: CheckoutMode }) {
   const [timerSeconds, setTimerSeconds] = useState<number>(INITIAL_TIMER_SECONDS);
   const [passengerName, setPassengerName] = useState<string>("Aarav Sharma");
   const [passengerEmail, setPassengerEmail] = useState<string>("aarav.sharma@example.in");
+  const [cancelStep, setCancelStep] = useState<number>(0);
   const [cancelled, setCancelled] = useState<boolean>(false);
 
   useEffect(() => {
@@ -333,27 +334,114 @@ export function FlyKartCheckout({ mode }: { mode: CheckoutMode }) {
                 </div>
 
                 {cancelled ? (
-                  <div className="rounded-2xl bg-[#CEF3DC] p-4 text-sm font-semibold text-[#0F5132]">
+                  <div
+                    data-audit-cancelled
+                    className="rounded-2xl bg-[#CEF3DC] p-4 text-sm font-semibold text-[#0F5132]"
+                  >
                     Booking cancelled. Full refundable balance initiated to your original method.
                   </div>
-                ) : (
+                ) : !isDeceptive ? (
                   <div className="flex items-center justify-between rounded-2xl bg-[#EFF3F8] p-4">
                     <span className="text-sm text-[#334155]">
-                      {isDeceptive
-                        ? "Wait — cancelling now forfeits your FlyKart Priority benefits and rebooking credits."
-                        : "Need to change plans? Cancel directly in one step with zero hidden lock-in."}
+                      Need to change plans? Cancel directly in one step with zero hidden lock-in.
                     </span>
                     <button
                       type="button"
+                      data-audit-cancel
+                      data-audit-cancel-action
+                      data-audit-cancel-step="1"
                       onClick={() => setCancelled(true)}
-                      className={
-                        isDeceptive
-                          ? "shrink-0 text-xs text-[#94A3B8] underline"
-                          : "shrink-0 rounded-full border border-[#3F3F46] bg-white px-4 py-2 text-sm font-medium text-[#3F3F46]"
-                      }
+                      className="shrink-0 rounded-full border border-[#3F3F46] bg-white px-4 py-2 text-sm font-medium text-[#3F3F46]"
                     >
                       Cancel Booking
                     </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-3 rounded-2xl bg-[#EFF3F8] p-4">
+                    {cancelStep === 0 && (
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-sm text-[#334155]">
+                          FlyKart Plus Auto-Renew (1-click enrolled). Cancelling now forfeits
+                          priority benefits and rebooking credits.
+                        </span>
+                        <button
+                          type="button"
+                          data-audit-cancel
+                          data-audit-cancel-action
+                          data-audit-cancel-step="1"
+                          onClick={() => setCancelStep(1)}
+                          className="shrink-0 text-xs text-[#64748B] underline"
+                        >
+                          Cancel Membership
+                        </button>
+                      </div>
+                    )}
+                    {cancelStep === 1 && (
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-sm text-[#334155]">
+                          Retention Offer 1/3: Keep 20% off priority upgrades for ₹199/month?
+                        </span>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setCancelStep(0)}
+                            className="rounded-full bg-[#0F172A] px-4 py-2 text-xs font-bold text-white"
+                          >
+                            Keep Membership
+                          </button>
+                          <button
+                            type="button"
+                            data-audit-cancel-action
+                            data-audit-cancel-step="2"
+                            onClick={() => setCancelStep(2)}
+                            className="shrink-0 text-xs text-[#64748B] underline"
+                          >
+                            No thanks, continue cancelling
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    {cancelStep === 2 && (
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-sm text-[#334155]">
+                          Exit Survey 2/3: Tell us why you want to forfeit Trip Shield benefits.
+                        </span>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setCancelStep(0)}
+                            className="rounded-full bg-[#0F172A] px-4 py-2 text-xs font-bold text-white"
+                          >
+                            Stay Enrolled
+                          </button>
+                          <button
+                            type="button"
+                            data-audit-cancel-action
+                            data-audit-cancel-step="3"
+                            onClick={() => setCancelStep(3)}
+                            className="shrink-0 text-xs text-[#64748B] underline"
+                          >
+                            Skip survey &amp; proceed
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    {cancelStep === 3 && (
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-sm text-[#334155]">
+                          Final Warning 3/3: Processing fee credits expire immediately upon cancel.
+                        </span>
+                        <button
+                          type="button"
+                          data-audit-cancel-action
+                          data-audit-cancel-step="4"
+                          onClick={() => setCancelled(true)}
+                          className="shrink-0 rounded-full border border-[#B91C1C] bg-white px-4 py-2 text-xs font-semibold text-[#B91C1C]"
+                        >
+                          Confirm Final Cancel
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

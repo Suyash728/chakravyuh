@@ -21,12 +21,18 @@ export type StepCapture = {
   addons?: Array<Record<string, unknown>>;
   late_fees?: Array<Record<string, unknown>>;
   cta_pair?: Record<string, unknown> | null;
+  cancellation_clicks?: { enroll_clicks: number; cancel_clicks: number } | null;
   dom_excerpt?: string;
 };
 
 export type ProbeFinding = {
   finding_id: string;
-  probe_type: "false_urgency" | "basket_sneaking" | "drip_pricing" | "interface_interference";
+  probe_type:
+    | "false_urgency"
+    | "basket_sneaking"
+    | "drip_pricing"
+    | "interface_interference"
+    | "subscription_trap";
   step_index: number;
   step_name: string;
   severity: "critical" | "high" | "medium";
@@ -78,6 +84,7 @@ const PROBE_PILL_LABELS: Record<ProbeFinding["probe_type"], string> = {
   basket_sneaking: "BASKET SNEAKING +₹249",
   interface_interference: "4.4x CSS ASYMMETRY",
   drip_pricing: "DRIP PRICING +₹199",
+  subscription_trap: "CANCEL TRAP 1 vs 4 CLICKS",
 };
 
 export function JourneyEvidenceCanvas({
