@@ -18,7 +18,7 @@ from app.schemas_audit import (
     RemediationPatch,
     StepCapture,
 )
-from app.services import browser_runner, ccpa_mapper, probes, trace
+from app.services import browser_runner, ccpa_mapper, dossier, probes, trace
 from app.services.url_guard import SSRFBlockedError, validate_audit_url
 
 _RUN_LOCK = threading.Lock()
@@ -169,22 +169,27 @@ def _node_seal_rule4_dossier(state: AuditGraphState) -> AuditGraphState:
     t0 = time.perf_counter()
     run_id = state["run_id"]
     findings = state.get("findings") or []
-    dossier_preview = {
-        "run_id": run_id,
-        "target_url": state.get("target_url", ""),
-        "execution_mode": state.get("execution_mode", "cached_verified_replay"),
-        "violation_count": len(findings),
-        "certificate_eligible": len(findings) == 0,
-    }
+    mappings = state.get("clause_mappings") or {}
+    manifest = dossier.build_dossier_manifest(
+        {
+            "target_url": state.get("target_url", ""),
+            "execution_mode": state.get("execution_mode", "cached_verified_replay"),
+            "findings": [f.model_dump() for f in findings],
+            "clause_mappings": {k: v.model_dump() for k, v in mappings.items()},
+        }
+    )
+    signed = dossier.sign_dossier(manifest)
+    dossier.persist_dossier(run_id, signed)
     ms = int((time.perf_counter() - t0) * 1000)
     trace.emit(
         run_id,
         "seal_rule4_dossier",
         "done",
         ms=ms,
-        certificate_eligible=len(findings) == 0,
+        certificate_eligible=signed.certificate_eligible,
+        sha256=signed.sha256,
     )
-    return {"dossier": dossier_preview}
+    return {"dossier": signed.model_dump()}
 
 
 def build_audit_graph():

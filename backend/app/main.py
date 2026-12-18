@@ -6,6 +6,7 @@ import asyncio
 import json
 import os
 from pathlib import Path
+from typing import Any
 
 from dotenv import load_dotenv
 
@@ -16,16 +17,24 @@ load_dotenv()
 from fastapi import FastAPI, HTTPException, Request  # noqa: E402
 from fastapi.exceptions import RequestValidationError  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
-from fastapi.responses import JSONResponse, StreamingResponse  # noqa: E402
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse  # noqa: E402
+from pydantic import BaseModel, Field  # noqa: E402
 from slowapi.errors import RateLimitExceeded  # noqa: E402
 from starlette.exceptions import HTTPException as StarletteHTTPException  # noqa: E402
 
 from app.agents.graph import get_run_record, schedule_audit_run  # noqa: E402
 from app.envelope import fail, ok  # noqa: E402
 from app.limits import limiter, rate_limit  # noqa: E402
-from app.schemas_audit import AuditRunRequest, load_ccpa_rules  # noqa: E402
+from app.mcp_server import mcp_http_app  # noqa: E402
+from app.schemas_audit import AuditRunRequest, SignedDossier, load_ccpa_rules  # noqa: E402
 from app.services import trace  # noqa: E402
 from app.services.browser_runner import current_rss_mb  # noqa: E402
+from app.services.dossier import (  # noqa: E402
+    build_dossier_manifest,
+    render_dossier_html,
+    sign_dossier,
+    verify_dossier_signature,
+)
 from app.services.url_guard import SSRFBlockedError  # noqa: E402
 
 __all__ = ["app", "limiter"]
@@ -33,12 +42,19 @@ __all__ = ["app", "limiter"]
 _BACKGROUND_TASKS: set[asyncio.Task] = set()
 
 
+class VerifyDossierRequest(BaseModel):
+    """Payload for cryptographic SHA-256 Rule 4(15) dossier verification."""
+
+    manifest: dict[str, Any]
+    sha256: str = Field(min_length=1, max_length=128)
+
+
 def _cors_origins() -> list[str]:
     raw = os.environ.get("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
     return [origin.strip() for origin in raw.split(",") if origin.strip() and origin.strip() != "*"]
 
 
-app = FastAPI(title="chakravyuh-api", version="0.1.0")
+app = FastAPI(title="chakravyuh-api", version="0.1.0", lifespan=mcp_http_app.lifespan)
 app.state.limiter = limiter
 app.add_middleware(
     CORSMiddleware,
@@ -140,14 +156,48 @@ def get_run(run_id: str):
     return ok(record)
 
 
+def _resolve_signed_dossier(run_id: str) -> SignedDossier:
+    record = get_run_record(run_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail=f"run not found: {run_id}")
+    existing = record.get("dossier")
+    if isinstance(existing, dict) and "sha256" in existing:
+        return SignedDossier(**existing)
+    manifest = build_dossier_manifest(record)
+    return sign_dossier(manifest)
+
+
+@app.get("/api/runs/{run_id}/dossier")
+def get_run_dossier(run_id: str):
+    """Return the signed Rule 4(15) canonical JSON dossier for a completed run."""
+    return ok(_resolve_signed_dossier(run_id).model_dump())
+
+
+@app.get("/api/runs/{run_id}/dossier.html")
+def get_run_dossier_html(run_id: str):
+    """Return a standalone printable Rule 4(15) compliance certificate."""
+    signed = _resolve_signed_dossier(run_id)
+    return HTMLResponse(content=render_dossier_html(signed))
+
+
+@app.post("/api/dossiers/verify")
+def verify_dossier(payload: VerifyDossierRequest):
+    """Verify canonical manifest JSON against its SHA-256 signature."""
+    valid, reason = verify_dossier_signature(payload.manifest, payload.sha256)
+    return ok({"valid": valid, "reason": reason})
+
+
 @app.get("/api/runs/{run_id}/events")
 async def stream_run_events(run_id: str):
-    """Stream real-time LangGraph and probe telemetry over SSE."""
+    """Stream real-time LangGraph and probe telemetry over SSE without duplicates."""
     if get_run_record(run_id) is None:
         raise HTTPException(status_code=404, detail=f"run not found: {run_id}")
 
     async def event_stream():
+        seen: set[tuple[Any, ...]] = set()
         for past in trace.events(run_id):
+            key = (past.get("ts"), past.get("node"), past.get("status"), past.get("finding_id"))
+            seen.add(key)
             yield f"event: trace\ndata: {json.dumps(past, default=str)}\n\n"
         while True:
             ev = await asyncio.to_thread(trace.next_event, run_id, 5.0)
@@ -157,6 +207,13 @@ async def stream_run_events(run_id: str):
             if ev is None:
                 yield ": keepalive\n\n"
                 continue
+            key = (ev.get("ts"), ev.get("node"), ev.get("status"), ev.get("finding_id"))
+            if key in seen:
+                continue
+            seen.add(key)
             yield f"event: trace\ndata: {json.dumps(ev, default=str)}\n\n"
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")
+
+
+app.mount("/mcp", mcp_http_app)
