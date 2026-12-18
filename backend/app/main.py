@@ -20,6 +20,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException  # noqa
 
 from app.envelope import fail, ok  # noqa: E402
 from app.limits import limiter  # noqa: E402
+from app.schemas_audit import load_ccpa_rules  # noqa: E402
 
 __all__ = ["app", "limiter"]
 
@@ -79,3 +80,15 @@ async def on_http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse
 def health():
     """Return service readiness envelope."""
     return ok({"status": "ok", "service": "chakravyuh-api"})
+
+
+@app.get("/api/rules")
+def rules_catalog():
+    """Return the 13 CCPA Annexure-1 dark-pattern clauses and Rule 4(15) metadata."""
+    return ok(
+        {
+            "mandate_effective_date": "2027-01-01",
+            "regulation": "Consumer Protection (E-Commerce) Amendment Rules, 2026 - Rule 4(15)",
+            "clauses": load_ccpa_rules(),
+        }
+    )

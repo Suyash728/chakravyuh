@@ -5,7 +5,7 @@ Maps each Chakravyuh capability to its implementation modules and automated veri
 | Capability | Feature / Endpoint | Backend Tests | Frontend / E2E Tests | Status |
 |---|---|---|---|---|
 | API envelope, health, headers & LLM router | `GET /api/health`, `backend/app/envelope.py`, `backend/app/services/llm.py`, `backend/app/services/trace.py` | `backend/tests/test_api.py`, `backend/tests/test_llm.py`, `backend/tests/test_trace.py` | `frontend/e2e/health.spec.ts` | done |
-| CCPA Annexure-1 & Rule 4(15) catalog | `GET /api/rules`, `backend/app/data/ccpa_rules.json`, `backend/app/schemas_audit.py` | `backend/tests/test_rules_catalog.py` | - | planned |
+| CCPA Annexure-1 & Rule 4(15) catalog | `GET /api/rules`, `backend/app/data/ccpa_rules.json`, `backend/app/schemas_audit.py` | `backend/tests/test_rules_catalog.py` | - | done |
 | Dual Indian checkout sandboxes | `/sandbox/deceptive`, `/sandbox/compliant` (`FlyKartCheckout.tsx`) | - | `frontend/e2e/sandboxes.spec.ts` | planned |
 | Funnel traversal & memory-bounded Playwright runner | `backend/app/services/url_guard.py`, `backend/app/services/browser_runner.py` | `backend/tests/test_browser_runner.py` | - | planned |
 | Deterministic behavioral probes | `backend/app/services/probes.py` (`price_ledger`, `timer_reload`, `prechecked_mutation`, `css_asymmetry`) | `backend/tests/test_probes.py` | - | planned |

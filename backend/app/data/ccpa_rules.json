@@ -1,0 +1,93 @@
+[
+  {
+    "clause_id": "CCPA-01",
+    "name": "False Urgency",
+    "statutory_summary": "Falsely stating or implying a sense of urgency or scarcity to mislead a user into making an immediate purchase or choice, including countdown timers that reset on reload.",
+    "rule4_15_obligation": "Every countdown timer, stock notice, or limited-time offer must reflect verifiable real-time inventory or an immutable server-backed deadline.",
+    "penalty_reference": "Sec 89 CPA 2019 (up to INR 10L / 50L)"
+  },
+  {
+    "clause_id": "CCPA-02",
+    "name": "Basket Sneaking",
+    "statutory_summary": "Adding additional products, services, charitable donations, or insurance to a user's shopping cart at checkout without affirmative user consent.",
+    "rule4_15_obligation": "All optional add-ons, protection plans, and extras must mount unchecked and require an explicit affirmative opt-in click.",
+    "penalty_reference": "Sec 89 CPA 2019 (up to INR 10L / 50L)"
+  },
+  {
+    "clause_id": "CCPA-03",
+    "name": "Confirm Shaming",
+    "statutory_summary": "Using guilt-inducing, shaming, or emotionally manipulative phrasing on opt-out or decline actions to steer a user toward accepting an unwanted offer.",
+    "rule4_15_obligation": "Decline and opt-out controls must use neutral, plain-language wording free of fear, ridicule, or guilt framing.",
+    "penalty_reference": "Sec 89 CPA 2019 (up to INR 10L / 50L)"
+  },
+  {
+    "clause_id": "CCPA-04",
+    "name": "Forced Action",
+    "statutory_summary": "Forcing a user into taking an unrelated action, buying an extra item, or sharing additional personal data in order to complete an intended transaction.",
+    "rule4_15_obligation": "Users must be allowed to complete core checkout flows without mandatory unrelated sign-ups, app installs, or bundled purchases.",
+    "penalty_reference": "Sec 89 CPA 2019 (up to INR 10L / 50L)"
+  },
+  {
+    "clause_id": "CCPA-05",
+    "name": "Subscription Trap",
+    "statutory_summary": "Making subscription cancellation disproportionately difficult, hidden, or multi-step compared to the single-click sign-up path.",
+    "rule4_15_obligation": "Cancellation and auto-renewal opt-out mechanisms must be clearly discoverable and require no more effort than enrollment.",
+    "penalty_reference": "Sec 89 CPA 2019 (up to INR 10L / 50L)"
+  },
+  {
+    "clause_id": "CCPA-06",
+    "name": "Interface Interference",
+    "statutory_summary": "Manipulating visual hierarchy, contrast, font sizing, or layout to highlight the platform's preferred option while obscuring or suppressing user-protective alternatives.",
+    "rule4_15_obligation": "Accept and decline controls must maintain balanced visual prominence, readable font sizes, and WCAG-compliant contrast.",
+    "penalty_reference": "Sec 89 CPA 2019 (up to INR 10L / 50L)"
+  },
+  {
+    "clause_id": "CCPA-07",
+    "name": "Bait and Switch",
+    "statutory_summary": "Advertising a specific product or fare at an attractive price and subsequently substituting a costlier or inferior alternative when the user attempts to buy.",
+    "rule4_15_obligation": "Advertised offers must remain genuinely purchasable at the stated terms throughout the active checkout session.",
+    "penalty_reference": "Sec 89 CPA 2019 (up to INR 10L / 50L)"
+  },
+  {
+    "clause_id": "CCPA-08",
+    "name": "Drip Pricing",
+    "statutory_summary": "Revealing mandatory non-statutory charges such as platform, convenience, or handling fees only at late checkout stages after initial price selection.",
+    "rule4_15_obligation": "All unavoidable platform or handling surcharges must be disclosed upfront in the initial displayed total; statutory taxes must be clearly itemized.",
+    "penalty_reference": "Sec 89 CPA 2019 (up to INR 10L / 50L)"
+  },
+  {
+    "clause_id": "CCPA-09",
+    "name": "Disguised Advertisement",
+    "statutory_summary": "Presenting paid promotional placements or sponsored listings as organic editorial recommendations, user reviews, or interface controls.",
+    "rule4_15_obligation": "Sponsored content and paid placements must carry explicit, prominent 'Sponsored' or 'Ad' disclosures.",
+    "penalty_reference": "Sec 89 CPA 2019 (up to INR 10L / 50L)"
+  },
+  {
+    "clause_id": "CCPA-10",
+    "name": "Nagging",
+    "statutory_summary": "Persistently interrupting a user with repeated prompts, pop-ups, or requests to accept an offer or setting they have already declined.",
+    "rule4_15_obligation": "Dismissed upsells and notification prompts must honor user refusal within the checkout session without repeated interruption.",
+    "penalty_reference": "Sec 89 CPA 2019 (up to INR 10L / 50L)"
+  },
+  {
+    "clause_id": "CCPA-11",
+    "name": "Trick Question",
+    "statutory_summary": "Using double negatives, ambiguous phrasing, or confusing checkboxes to trick users into consenting to marketing or unwanted charges.",
+    "rule4_15_obligation": "Consent toggles and checkout options must use unambiguous affirmative wording where ticked means yes and unticked means no.",
+    "penalty_reference": "Sec 89 CPA 2019 (up to INR 10L / 50L)"
+  },
+  {
+    "clause_id": "CCPA-12",
+    "name": "SaaS Billing",
+    "statutory_summary": "Generating recurring payments without advance renewal notice, collecting charges after silent free-trial expiry, or billing for cancelled services.",
+    "rule4_15_obligation": "Recurring billing flows must provide clear pre-debit notices, trial-end reminders, and explicit renewal terms before payment capture.",
+    "penalty_reference": "Sec 89 CPA 2019 (up to INR 10L / 50L)"
+  },
+  {
+    "clause_id": "CCPA-13",
+    "name": "Rogue Malwares",
+    "statutory_summary": "Using deceptive security warnings, fake virus alerts, or scareware overlays to coerce users into installing software or paying for unnecessary fixes.",
+    "rule4_15_obligation": "Platforms must never deploy fabricated system alerts, fake malware warnings, or deceptive diagnostic prompts to drive conversions.",
+    "penalty_reference": "Sec 89 CPA 2019 (up to INR 10L / 50L)"
+  }
+]
