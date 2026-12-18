@@ -20,6 +20,7 @@ class ProbeType(StrEnum):
     BASKET_SNEAKING = "basket_sneaking"
     DRIP_PRICING = "drip_pricing"
     INTERFACE_INTERFERENCE = "interface_interference"
+    SUBSCRIPTION_TRAP = "subscription_trap"
 
 
 class BoundingBox(BaseModel):
@@ -45,6 +46,7 @@ class StepCapture(BaseModel):
     addons: list[dict[str, Any]] = Field(default_factory=list)
     late_fees: list[dict[str, Any]] = Field(default_factory=list)
     cta_pair: dict[str, Any] | None = None
+    cancellation_clicks: dict[str, int] | None = None
     dom_excerpt: str = Field(default="", max_length=4000)
 
 

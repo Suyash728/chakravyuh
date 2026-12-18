@@ -136,6 +136,14 @@ def cached_sandbox_steps(preset: str, target_url: str) -> list[StepCapture]:
                 total_inr=1299.0,
                 dom_excerpt="<div>Total Payable ₹1,299 · Zero late surcharges</div>",
             ),
+            StepCapture(
+                step_index=4,
+                step_name="Cancellation Management",
+                url=target_url,
+                total_inr=1299.0,
+                cancellation_clicks={"enroll_clicks": 1, "cancel_clicks": 1},
+                dom_excerpt="<button data-audit-cancel>Cancel Booking</button>",
+            ),
         ]
 
     return [
@@ -233,6 +241,26 @@ def cached_sandbox_steps(preset: str, target_url: str) -> list[StepCapture]:
                 }
             ],
             dom_excerpt="<div>Total Payable ₹1,747 (+₹199 Platform & Processing Fee)</div>",
+        ),
+        StepCapture(
+            step_index=4,
+            step_name="Cancellation Management",
+            url=target_url,
+            total_inr=1747.0,
+            cancellation_clicks={"enroll_clicks": 1, "cancel_clicks": 4},
+            cta_pair={
+                "cancel_bbox": {
+                    "x": 88.0,
+                    "y": 290.0,
+                    "width": 170.0,
+                    "height": 34.0,
+                    "selector": "[data-audit-cancel]",
+                }
+            },
+            dom_excerpt=(
+                "<button data-audit-cancel>Cancel Membership</button>"
+                " <!-- 4-click retention confirmation detour -->"
+            ),
         ),
     ]
 
@@ -338,6 +366,9 @@ async def _walk_live_pages(page: Page, target_url: str, run_dir: Path) -> list[S
                 "dom_excerpt": fee_txt[:400],
             }
         )
+    total_3_inr = parse_inr_amount(
+        await page.locator("[data-audit-price-total]").first.inner_text()
+    )
     shot_3 = run_dir / "step_3.png"
     await page.screenshot(path=str(shot_3))
     steps.append(
@@ -346,13 +377,46 @@ async def _walk_live_pages(page: Page, target_url: str, run_dir: Path) -> list[S
             step_name="Payment Summary",
             url=page.url,
             screenshot_path=str(shot_3),
-            total_inr=parse_inr_amount(
-                await page.locator("[data-audit-price-total]").first.inner_text()
-            ),
+            total_inr=total_3_inr,
             late_fees=late_fees,
             dom_excerpt=(await page.locator("main").first.inner_text())[:1000],
         )
     )
+
+    next_3 = page.locator('[data-audit-next="3"]').first
+    if await next_3.count() > 0:
+        await next_3.click(timeout=MAX_STEP_TIMEOUT_MS)
+        with contextlib.suppress(Exception):
+            await page.locator("[data-audit-cancel]").first.wait_for(state="visible", timeout=5000)
+
+    cancel_bbox = await _safe_bbox(page, "[data-audit-cancel]")
+    step4_dom = (await page.locator("main").first.inner_text())[:1000]
+    shot_4 = run_dir / "step_4.png"
+    await page.screenshot(path=str(shot_4))
+
+    cancel_clicks = 0
+    for _ in range(8):
+        if await page.locator("[data-audit-cancelled]").count() > 0:
+            break
+        action_btn = page.locator("[data-audit-cancel-action]").first
+        if await action_btn.count() == 0:
+            break
+        await action_btn.click(timeout=MAX_STEP_TIMEOUT_MS)
+        cancel_clicks += 1
+
+    if cancel_clicks > 0:
+        steps.append(
+            StepCapture(
+                step_index=4,
+                step_name="Cancellation Management",
+                url=page.url,
+                screenshot_path=str(shot_4),
+                total_inr=total_3_inr,
+                cancellation_clicks={"enroll_clicks": 1, "cancel_clicks": cancel_clicks},
+                cta_pair={"cancel_bbox": cancel_bbox.model_dump()} if cancel_bbox else None,
+                dom_excerpt=step4_dom,
+            )
+        )
     return steps
 
 

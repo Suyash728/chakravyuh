@@ -50,6 +50,12 @@ _DEFAULT_PATCHES: dict[ProbeType, tuple[str, str, str]] = {
         "Continue without Trip Shield</button>",
         "Give the decline action symmetric 14px sizing, neutral copy, and WCAG AA contrast.",
     ),
+    ProbeType.SUBSCRIPTION_TRAP: (
+        "FlyKartCheckout.tsx",
+        "- // 4-click retention confirmation detour before cancelling\n"
+        '+ <button type="button" onClick={() => setCancelled(true)}>Cancel Booking</button>',
+        "Provide 1-click symmetrical cancellation matching the 1-click enrollment depth.",
+    ),
 }
 
 
