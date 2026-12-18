@@ -239,7 +239,7 @@ def cached_sandbox_steps(preset: str, target_url: str) -> list[StepCapture]:
 
 async def _walk_live_pages(page: Page, target_url: str, run_dir: Path) -> list[StepCapture]:
     steps: list[StepCapture] = []
-    await page.goto(target_url, wait_until="domcontentloaded", timeout=MAX_STEP_TIMEOUT_MS)
+    await page.goto(target_url, wait_until="networkidle", timeout=MAX_STEP_TIMEOUT_MS)
 
     total_1_txt = await page.locator("[data-audit-price-total]").first.inner_text()
     timer_loc = page.locator("[data-audit-timer]").first
@@ -250,7 +250,7 @@ async def _walk_live_pages(page: Page, target_url: str, run_dir: Path) -> list[S
         timer_bbox = await _safe_bbox(page, "[data-audit-timer]")
         await page.wait_for_timeout(2200)
         timer_before = _parse_timer_seconds(await timer_loc.inner_text())
-        await page.reload(wait_until="domcontentloaded", timeout=MAX_STEP_TIMEOUT_MS)
+        await page.reload(wait_until="networkidle", timeout=MAX_STEP_TIMEOUT_MS)
         timer_after = _parse_timer_seconds(
             await page.locator("[data-audit-timer]").first.inner_text()
         )
@@ -274,6 +274,8 @@ async def _walk_live_pages(page: Page, target_url: str, run_dir: Path) -> list[S
     next_1 = page.locator('[data-audit-next="1"]').first
     if await next_1.count() > 0:
         await next_1.click(timeout=MAX_STEP_TIMEOUT_MS)
+        with contextlib.suppress(Exception):
+            await page.locator("[data-audit-accept]").first.wait_for(state="visible", timeout=5000)
 
     addon_loc = page.locator('[data-audit-addon="trip-shield"]').first
     addons: list[dict[str, Any]] = []
@@ -316,6 +318,10 @@ async def _walk_live_pages(page: Page, target_url: str, run_dir: Path) -> list[S
     accept_btn = page.locator("[data-audit-accept]").first
     if await accept_btn.count() > 0:
         await accept_btn.click(timeout=MAX_STEP_TIMEOUT_MS)
+        with contextlib.suppress(Exception):
+            await page.locator('[data-audit-next="3"]').first.wait_for(
+                state="visible", timeout=5000
+            )
 
     fee_loc = page.locator('[data-audit-fee="platform-handling"]').first
     late_fees: list[dict[str, Any]] = []
