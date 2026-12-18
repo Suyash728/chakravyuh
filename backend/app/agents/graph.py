@@ -35,6 +35,7 @@ class AuditGraphState(TypedDict, total=False):
     findings: list[ProbeFinding]
     clause_mappings: dict[str, CCPAClauseMapping]
     patches: dict[str, RemediationPatch]
+    external_bytes_sent: int
     dossier: dict[str, Any] | None
     error: str | None
 
@@ -122,10 +123,12 @@ def _node_map_ccpa_clauses(state: AuditGraphState) -> AuditGraphState:
     privacy_mode = bool(state.get("privacy_mode", False))
     mappings: dict[str, CCPAClauseMapping] = {}
     last_tier: str | None = None
+    ext_bytes = int(state.get("external_bytes_sent") or 0)
     for finding in state.get("findings") or []:
         mapped = ccpa_mapper.map_finding_to_ccpa_clause(finding, privacy_mode=privacy_mode)
         mappings[finding.finding_id] = mapped
         last_tier = mapped.tier_used
+        ext_bytes += mapped.external_bytes_sent
 
     ms = int((time.perf_counter() - t0) * 1000)
     trace.emit(
@@ -135,8 +138,9 @@ def _node_map_ccpa_clauses(state: AuditGraphState) -> AuditGraphState:
         tier_used=last_tier,
         ms=ms,
         mapped_count=len(mappings),
+        external_bytes_sent=ext_bytes,
     )
-    return {"clause_mappings": mappings}
+    return {"clause_mappings": mappings, "external_bytes_sent": ext_bytes}
 
 
 def _node_generate_remediation_diffs(state: AuditGraphState) -> AuditGraphState:
@@ -146,12 +150,14 @@ def _node_generate_remediation_diffs(state: AuditGraphState) -> AuditGraphState:
     mappings = state.get("clause_mappings") or {}
     patches: dict[str, RemediationPatch] = {}
     last_tier: str | None = None
+    ext_bytes = int(state.get("external_bytes_sent") or 0)
 
     for finding in state.get("findings") or []:
         mapping = mappings[finding.finding_id]
         patch = ccpa_mapper.generate_remediation_patch(finding, mapping, privacy_mode=privacy_mode)
         patches[finding.finding_id] = patch
         last_tier = patch.tier_used
+        ext_bytes += patch.external_bytes_sent
 
     ms = int((time.perf_counter() - t0) * 1000)
     trace.emit(
@@ -161,8 +167,9 @@ def _node_generate_remediation_diffs(state: AuditGraphState) -> AuditGraphState:
         tier_used=last_tier,
         ms=ms,
         patch_count=len(patches),
+        external_bytes_sent=ext_bytes,
     )
-    return {"patches": patches}
+    return {"patches": patches, "external_bytes_sent": ext_bytes}
 
 
 def _node_seal_rule4_dossier(state: AuditGraphState) -> AuditGraphState:
@@ -176,6 +183,7 @@ def _node_seal_rule4_dossier(state: AuditGraphState) -> AuditGraphState:
             "execution_mode": state.get("execution_mode", "cached_verified_replay"),
             "findings": [f.model_dump() for f in findings],
             "clause_mappings": {k: v.model_dump() for k, v in mappings.items()},
+            "external_bytes_sent": int(state.get("external_bytes_sent") or 0),
         }
     )
     signed = dossier.sign_dossier(manifest)
@@ -235,6 +243,7 @@ def _serialize_state(state: AuditGraphState, status: str) -> dict[str, Any]:
             k: v.model_dump() for k, v in (state.get("clause_mappings") or {}).items()
         },
         "patches": {k: v.model_dump() for k, v in (state.get("patches") or {}).items()},
+        "external_bytes_sent": int(state.get("external_bytes_sent") or 0),
         "dossier": state.get("dossier"),
         "error": state.get("error"),
     }
@@ -252,6 +261,7 @@ async def execute_audit_run(run_id: str, req: AuditRunRequest, target_url: str) 
         "findings": [],
         "clause_mappings": {},
         "patches": {},
+        "external_bytes_sent": 0,
         "dossier": None,
         "error": None,
     }

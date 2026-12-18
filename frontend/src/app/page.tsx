@@ -181,9 +181,28 @@ export default function HomePage() {
           </nav>
 
           <div className="flex shrink-0 items-center gap-2.5 justify-self-end">
-            <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-[#D1F7E0] px-3 py-1 font-mono text-[11px] font-semibold text-[#0F5132]">
-              Rule 4(15) · Jan 2027
-            </span>
+            {privacyMode || runData?.privacy_mode ? (
+              <span
+                data-testid="privacy-telemetry-pill"
+                className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-[#CEF3DC] px-3 py-1 font-mono text-[11px] font-bold text-[#0F5132]"
+              >
+                Local GPU Privacy: 0 B External
+              </span>
+            ) : runData && (runData.external_bytes_sent ?? 0) > 0 ? (
+              <span
+                data-testid="privacy-telemetry-pill"
+                className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-[#D6EBFF] px-3 py-1 font-mono text-[11px] font-bold text-[#1E3A8A]"
+              >
+                Cloud AI: {runData.external_bytes_sent} B External
+              </span>
+            ) : (
+              <span
+                data-testid="privacy-telemetry-pill"
+                className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-[#D1F7E0] px-3 py-1 font-mono text-[11px] font-semibold text-[#0F5132]"
+              >
+                Rule 4(15) · Jan 2027
+              </span>
+            )}
             <button
               type="button"
               role="switch"

@@ -17,6 +17,7 @@ export type SignedDossierData = {
   }>;
   probe_logs: Array<Record<string, unknown>>;
   certificate_eligible: boolean;
+  external_bytes_sent?: number;
   sha256: string;
 };
 

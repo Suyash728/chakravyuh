@@ -74,6 +74,7 @@ class CCPAClauseMapping(BaseModel):
     rationale: str = Field(min_length=1, max_length=1200)
     penalty_reference: str = Field(min_length=1, max_length=240)
     tier_used: str = "fallback"
+    external_bytes_sent: int = 0
 
 
 class RemediationPatch(BaseModel):
@@ -84,6 +85,7 @@ class RemediationPatch(BaseModel):
     diff_unified: str = Field(min_length=1, max_length=4000)
     summary: str = Field(min_length=1, max_length=600)
     tier_used: str = "fallback"
+    external_bytes_sent: int = 0
 
 
 class SignedDossier(BaseModel):
@@ -97,6 +99,7 @@ class SignedDossier(BaseModel):
     ccpa_13_matrix: list[dict[str, Any]]
     probe_logs: list[dict[str, Any]]
     certificate_eligible: bool
+    external_bytes_sent: int = 0
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 

@@ -147,6 +147,7 @@ def map_finding_to_ccpa_clause(
         rationale=rationale[:1200],
         penalty_reference=chosen_rule["penalty_reference"],
         tier_used=res.tier,
+        external_bytes_sent=res.external_bytes_sent,
     )
 
 
@@ -209,6 +210,7 @@ def generate_remediation_patch(
             diff_unified=default_diff,
             summary=default_summary,
             tier_used=res.tier,
+            external_bytes_sent=res.external_bytes_sent,
         )
     return RemediationPatch(
         finding_id=finding.finding_id,
@@ -216,4 +218,5 @@ def generate_remediation_patch(
         diff_unified=str(parsed["diff_unified"])[:4000],
         summary=str(parsed.get("summary") or default_summary)[:600],
         tier_used=res.tier,
+        external_bytes_sent=res.external_bytes_sent,
     )

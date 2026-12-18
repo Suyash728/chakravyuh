@@ -20,6 +20,7 @@ from typing import Any
 from openai import OpenAI, OpenAIError
 
 _TRUE = {"1", "true", "yes", "on"}
+CLOUD_TIERS = {"groq", "gemini"}
 DEFAULT_PREMIUM_MODEL = "gemini-3.8-flash"
 _CACHE_MAX = 256
 _cache: OrderedDict[str, tuple[float, LLMResult]] = OrderedDict()
@@ -47,6 +48,7 @@ class LLMResult:
     model: str
     ms: int
     message: Any = None
+    external_bytes_sent: int = 0
 
 
 class AllTiersFailed(RuntimeError):
@@ -146,9 +148,10 @@ def chat(
     """Return the first successful completion across configured tiers."""
     if env_flag("LLM_MOCK"):
         last = str(messages[-1].get("content", "")) if messages else ""
-        return LLMResult(f"[mock] {last[:80]}", "mock", "mock", 0)
+        return LLMResult(f"[mock] {last[:80]}", "mock", "mock", 0, external_bytes_sent=0)
 
-    order = tiers or tier_order(privacy_mode)
+    privacy_enforced = privacy_mode or env_flag("PRIVACY_MODE")
+    order = ("local",) if privacy_enforced else (tiers or tier_order(False))
     ttl = float(os.environ.get("LLM_CACHE_TTL", "300"))
     key = _cache_key(messages, order, model, kwargs) if ttl > 0 else ""
     if key and (hit := _cache_get(key)) is not None:
@@ -157,6 +160,9 @@ def chat(
     errors: list[str] = []
     all_tiers = _tiers()
     for name in order:
+        if privacy_enforced and name in CLOUD_TIERS:
+            errors.append(f"{name}: blocked by privacy_mode")
+            continue
         tier = all_tiers[name]
         api_key = os.environ.get(tier.key_env) or ("EMPTY" if name == "local" else "")
         if not api_key:
@@ -176,12 +182,20 @@ def chat(
             errors.append(f"{name}: {type(exc).__name__}: {exc}"[:200])
             continue
         msg = resp.choices[0].message
+        content = msg.content or ""
+        ext_bytes = (
+            len(json.dumps(messages, ensure_ascii=False, default=str).encode("utf-8"))
+            + len(content.encode("utf-8"))
+            if name in CLOUD_TIERS
+            else 0
+        )
         result = LLMResult(
-            msg.content or "",
+            content,
             name,
             model or tier.model,
             int((time.perf_counter() - start) * 1000),
             msg,
+            external_bytes_sent=ext_bytes,
         )
         if key:
             _cache_put(key, result, ttl)
