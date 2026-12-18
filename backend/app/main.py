@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 import os
 from pathlib import Path
 
@@ -11,18 +13,24 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 load_dotenv(Path(__file__).resolve().parents[2] / ".env.local")
 load_dotenv()
 
-from fastapi import FastAPI, Request  # noqa: E402
+from fastapi import FastAPI, HTTPException, Request  # noqa: E402
 from fastapi.exceptions import RequestValidationError  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
-from fastapi.responses import JSONResponse  # noqa: E402
+from fastapi.responses import JSONResponse, StreamingResponse  # noqa: E402
 from slowapi.errors import RateLimitExceeded  # noqa: E402
 from starlette.exceptions import HTTPException as StarletteHTTPException  # noqa: E402
 
+from app.agents.graph import get_run_record, schedule_audit_run  # noqa: E402
 from app.envelope import fail, ok  # noqa: E402
-from app.limits import limiter  # noqa: E402
-from app.schemas_audit import load_ccpa_rules  # noqa: E402
+from app.limits import limiter, rate_limit  # noqa: E402
+from app.schemas_audit import AuditRunRequest, load_ccpa_rules  # noqa: E402
+from app.services import trace  # noqa: E402
+from app.services.browser_runner import current_rss_mb  # noqa: E402
+from app.services.url_guard import SSRFBlockedError  # noqa: E402
 
 __all__ = ["app", "limiter"]
+
+_BACKGROUND_TASKS: set[asyncio.Task] = set()
 
 
 def _cors_origins() -> list[str]:
@@ -78,8 +86,16 @@ async def on_http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse
 
 @app.get("/api/health")
 def health():
-    """Return service readiness envelope."""
-    return ok({"status": "ok", "service": "chakravyuh-api"})
+    """Return service readiness envelope with RSS and browser execution mode."""
+    ws = os.environ.get("PLAYWRIGHT_WS_ENDPOINT", "").strip()
+    return ok(
+        {
+            "status": "ok",
+            "service": "chakravyuh-api",
+            "rss_mb": round(current_rss_mb(), 2),
+            "browser_mode": "cdp" if ws else "local_lean",
+        }
+    )
 
 
 @app.get("/api/rules")
@@ -92,3 +108,55 @@ def rules_catalog():
             "clauses": load_ccpa_rules(),
         }
     )
+
+
+@app.post("/api/runs")
+@limiter.limit(rate_limit)
+async def start_run(request: Request, payload: AuditRunRequest):
+    """Launch a new behavioral checkout audit run and return its run_id."""
+    try:
+        run_id, safe_url, task = schedule_audit_run(payload)
+    except SSRFBlockedError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    _BACKGROUND_TASKS.add(task)
+    task.add_done_callback(_BACKGROUND_TASKS.discard)
+    return ok(
+        {
+            "run_id": run_id,
+            "status": "running",
+            "target_url": safe_url,
+            "preset": payload.preset,
+        }
+    )
+
+
+@app.get("/api/runs/{run_id}")
+def get_run(run_id: str):
+    """Fetch current or completed state for a checkout audit run."""
+    record = get_run_record(run_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail=f"run not found: {run_id}")
+    return ok(record)
+
+
+@app.get("/api/runs/{run_id}/events")
+async def stream_run_events(run_id: str):
+    """Stream real-time LangGraph and probe telemetry over SSE."""
+    if get_run_record(run_id) is None:
+        raise HTTPException(status_code=404, detail=f"run not found: {run_id}")
+
+    async def event_stream():
+        for past in trace.events(run_id):
+            yield f"event: trace\ndata: {json.dumps(past, default=str)}\n\n"
+        while True:
+            ev = await asyncio.to_thread(trace.next_event, run_id, 5.0)
+            if trace.is_done(ev):
+                yield "event: end\ndata: {}\n\n"
+                break
+            if ev is None:
+                yield ": keepalive\n\n"
+                continue
+            yield f"event: trace\ndata: {json.dumps(ev, default=str)}\n\n"
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream")

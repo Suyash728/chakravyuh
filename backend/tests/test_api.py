@@ -7,11 +7,13 @@ from app.limits import rate_limit
 def test_health_returns_ok_envelope(client):
     res = client.get("/api/health")
     assert res.status_code == 200
-    assert res.json() == {
-        "success": True,
-        "data": {"status": "ok", "service": "chakravyuh-api"},
-        "error": None,
-    }
+    body = res.json()
+    assert body["success"] is True
+    assert body["error"] is None
+    assert body["data"]["status"] == "ok"
+    assert body["data"]["service"] == "chakravyuh-api"
+    assert isinstance(body["data"]["rss_mb"], float)
+    assert body["data"]["browser_mode"] in {"cdp", "local_lean"}
 
 
 def test_unknown_route_returns_404_envelope(client):
@@ -49,7 +51,8 @@ def test_rate_limit_reads_env(monkeypatch):
     assert rate_limit() == "15/minute"
 
 
-def test_baseline_audit_graph_compiles_and_invokes():
+async def test_baseline_audit_graph_compiles_and_invokes():
     compiled = build_audit_graph()
-    out = compiled.invoke({"run_id": "run-1", "target_url": "https://example.com"})
+    out = await compiled.ainvoke({"run_id": "run-1", "target_url": "http://127.0.0.1:9/blocked"})
     assert out["run_id"] == "run-1"
+    assert out["error"]
