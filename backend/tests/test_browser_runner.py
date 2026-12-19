@@ -169,3 +169,80 @@ async def test_live_mocked_playwright_traversal_respects_semaphore_and_cdp(monke
     )
     assert mode == "cdp"
     assert len(steps) == 4
+
+
+@pytest.mark.asyncio
+async def test_generic_storefront_traversal_and_bot_wall_guard(tmp_path):
+    class FakeGenericPage:
+        def __init__(self, wall: str | None = None):
+            self.url = "https://shop.example.in/products/cleanser"
+            self.wall = wall
+
+        def locator(self, _selector: str):
+            class _Empty:
+                first = None
+
+                async def count(self):
+                    return 0
+
+            e = _Empty()
+            e.first = e
+            return e
+
+        async def wait_for_timeout(self, _ms: int):
+            return None
+
+        async def screenshot(self, path: str):
+            Path(path).write_bytes(b"png")
+
+        async def reload(self, **_kwargs):
+            return None
+
+        async def goto(self, url: str, **_kwargs):
+            self.url = url
+
+        async def evaluate(self, script: str, arg=None):
+            if "document.title" in script:
+                return self.wall or "cleanser ₹269"
+            if "cartMode" in script:
+                return {"val": 269.0, "txt": "₹269"}
+            if "countdown" in script:
+                return None
+            if 'input[type="checkbox"]:checked' in script:
+                return {
+                    "addons": [
+                        {
+                            "id": "bag-protect",
+                            "label": "Bag Protection ₹49",
+                            "price_inr": 49.0,
+                            "bbox": {
+                                "x": 10,
+                                "y": 10,
+                                "width": 100,
+                                "height": 20,
+                                "selector": "#bag-protect",
+                            },
+                            "dom_excerpt": '<input id="bag-protect" checked />',
+                        }
+                    ],
+                    "fees": [],
+                }
+            return "Sample Store ₹269"
+
+    wall_steps = await browser_runner._walk_generic_storefront(
+        FakeGenericPage(wall="Verify you are human"),
+        "https://shop.example.in/products/cleanser",
+        tmp_path,
+    )
+    assert len(wall_steps) == 1
+    assert "anti-bot verification" in wall_steps[0].dom_excerpt
+
+    ok_steps = await browser_runner._walk_generic_storefront(
+        FakeGenericPage(wall=None),
+        "https://shop.example.in/products/cleanser",
+        tmp_path,
+    )
+    assert len(ok_steps) == 3
+    assert ok_steps[0].total_inr == 269.0
+    findings = run_all_probes(ok_steps)
+    assert any(f.default_ccpa_clause_id == "CCPA-02" for f in findings)

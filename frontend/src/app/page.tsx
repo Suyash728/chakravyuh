@@ -28,7 +28,9 @@ const MCP_SNIPPET = JSON.stringify(
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<ViewTab>("overview");
   const [preset, setPreset] = useState<"deceptive" | "compliant" | "custom">("deceptive");
-  const [customUrl, setCustomUrl] = useState<string>("https://staging.example.com/checkout");
+  const [customUrl, setCustomUrl] = useState<string>(
+    "https://www.sugarcosmetics.com/products/ace-of-face-dewy-foundation",
+  );
   const [privacyMode, setPrivacyMode] = useState<boolean>(false);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -332,6 +334,27 @@ export default function HomePage() {
                     >
                       Run Check
                     </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-[#475569]">
+                    <span className="font-semibold">Live examples:</span>
+                    {(
+                      [
+                        [
+                          "SUGAR Cosmetics",
+                          "https://www.sugarcosmetics.com/products/ace-of-face-dewy-foundation",
+                        ],
+                        ["Minimalist", "https://beminimalist.co/products/salicylic-lha-2-cleanser"],
+                      ] as const
+                    ).map(([label, url]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => setCustomUrl(url)}
+                        className="rounded-full bg-[#EFF3F8] px-3 py-1 font-medium text-[#0F172A] hover:bg-[#E2E8F0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
                 </div>
               </section>

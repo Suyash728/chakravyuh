@@ -8,6 +8,7 @@ import os
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import urljoin
 
 import psutil
 from playwright.async_api import Browser, BrowserContext, Page, Route, async_playwright
@@ -18,9 +19,16 @@ from app.services.url_guard import validate_audit_url
 
 BROWSER_SEMAPHORE = asyncio.Semaphore(1)
 ARTIFACTS_DIR = Path(__file__).resolve().parents[2] / "artifacts"
-MAX_STEP_TIMEOUT_MS = 12_000
+MAX_STEP_TIMEOUT_MS = 18_000
 _TRACKER_HINTS = ("google-analytics", "googletagmanager", "doubleclick", "hotjar", "facebook.net")
-_TIMER_RE = re.compile(r"(\d{1,2}):(\d{2})")
+_TIMER_RE = re.compile(r"(?:(\d{1,2})\s*h\s*[: ]+\s*)?(\d{1,2})\s*m?\s*[: ]\s*(\d{2})\s*s?", re.I)
+_BOT_WALL_HINTS = (
+    "verify you are human",
+    "connection needs to be verified",
+    "just a moment",
+    "attention required",
+    "access denied",
+)
 
 
 def current_rss_mb() -> float:
@@ -31,10 +39,322 @@ def current_rss_mb() -> float:
 def _parse_timer_seconds(text: str | None) -> int | None:
     if not text:
         return None
-    match = _TIMER_RE.search(text)
+    cleaned = " ".join(text.split())
+    match = _TIMER_RE.search(cleaned)
     if not match:
         return None
-    return int(match.group(1)) * 60 + int(match.group(2))
+    hours = int(match.group(1) or 0)
+    mins = int(match.group(2))
+    secs = int(match.group(3))
+    return hours * 3600 + mins * 60 + secs
+
+
+async def _detect_bot_wall(page: Page) -> str | None:
+    try:
+        snippet = await page.evaluate(
+            "() => ((document.title || '') + ' ' + (document.body?.innerText || '')).slice(0, 800)"
+        )
+    except Exception:
+        return None
+    lower = snippet.lower()
+    for hint in _BOT_WALL_HINTS:
+        if hint in lower:
+            return hint
+    return None
+
+
+async def _extract_generic_price(
+    page: Page, *, cart_mode: bool = False
+) -> tuple[float | None, str]:
+    """Extract primary INR price (excluding MRP/strikethrough/unit prices) from live DOM."""
+    raw = await page.evaluate(
+        """(cartMode) => {
+            const isVis = (el) => {
+                const r = el.getBoundingClientRect();
+                const s = getComputedStyle(el);
+                return (
+                    r.width > 0 && r.height > 0 &&
+                    s.display !== 'none' && s.visibility !== 'hidden'
+                );
+            };
+            const cartSel = [
+                'cart-drawer', '#CartDrawer', '[class*="cart-drawer" i]',
+                '[id*="cart-drawer" i]', '[class*="cart" i]', '[role="dialog"]', 'main'
+            ].join(', ');
+            const roots = cartMode
+                ? [...document.querySelectorAll(cartSel)]
+                : [...document.querySelectorAll('main, [class*="product" i], body')];
+            const scope = roots.find(isVis) || document.body;
+            const selectors = cartMode
+                ? '[class*="subtotal" i], [class*="total" i], [data-cart-subtotal], '
+                  + '[class*="price" i], .money'
+                : '[class*="price--sale" i], [class*="sale-price" i], '
+                  + '[class*="product-price" i], [class*="pdp_price" i], '
+                  + '.price-item--sale, [class*="price" i], .money';
+            const nodes = [...scope.querySelectorAll(selectors)].filter(isVis);
+            const candidates = [];
+            for (const el of nodes) {
+                const skipSel = 'del, s, [class*="compare" i], '
+                    + '[class*="mrp" i], [class*="regular" i]';
+                if (el.closest(skipSel)) continue;
+                const txt = (el.innerText || '').replace(/\\s+/g, ' ').trim();
+                if (!txt || txt.length > 90 || /\\/ml|\\/g|save|off\\b/i.test(txt)) continue;
+                const m = txt.match(/(?:₹|Rs\\.?|INR)\\s*([\\d,]+(?:\\.\\d{1,2})?)/i);
+                if (!m) continue;
+                const val = parseFloat(m[1].replace(/,/g, ''));
+                if (val > 0 && val < 500000) {
+                    const carSel = '[class*="recommend" i], [class*="related" i], '
+                        + '[class*="item-compact" i]';
+                    const inCarousel = Boolean(el.closest(carSel));
+                    const pCls = /product-price|pdp_price|subtotal|cart__total/i;
+                    const isPrimary = pCls.test(String(el.className));
+                    const priority = inCarousel ? 2 : (isPrimary ? 0 : 1);
+                    candidates.push({
+                        val, txt, priority, depth: el.querySelectorAll('*').length
+                    });
+                }
+            }
+            candidates.sort((a, b) => (a.priority - b.priority) || (a.depth - b.depth));
+            return candidates[0] || null;
+        }""",
+        cart_mode,
+    )
+    if not raw:
+        return None, ""
+    return float(raw["val"]), str(raw["txt"])
+
+
+async def _extract_generic_timer(page: Page) -> tuple[int | None, BoundingBox | None, str]:
+    info = await page.evaluate(
+        """() => {
+            const sel = '[class*="timer" i], [class*="countdown" i], [id*="timer" i]';
+            const nodes = [...document.querySelectorAll(sel)];
+            for (const el of nodes) {
+                const r = el.getBoundingClientRect();
+                const s = getComputedStyle(el);
+                if (r.width <= 0 || r.height <= 0 || s.display === 'none') continue;
+                const txt = (el.innerText || '').replace(/\\s+/g, ' ').trim();
+                if (/\\d{1,2}\\s*[hm:]?\\s*[: ]\\s*\\d{2}/i.test(txt)) {
+                    return {
+                        txt: txt.slice(0, 120),
+                        bbox: {
+                            x: r.x, y: r.y, width: r.width, height: r.height,
+                            selector: '[class*="timer" i]'
+                        }
+                    };
+                }
+            }
+            return null;
+        }"""
+    )
+    if not info:
+        return None, None, ""
+    secs = _parse_timer_seconds(info["txt"])
+    box = info["bbox"]
+    bbox = BoundingBox(
+        x=round(float(box["x"]), 1),
+        y=round(float(box["y"]), 1),
+        width=round(float(box["width"]), 1),
+        height=round(float(box["height"]), 1),
+        selector=str(box["selector"]),
+    )
+    return secs, bbox, str(info["txt"])
+
+
+async def _extract_generic_addons_and_fees(
+    page: Page, step_index: int, step_name: str
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any] | None]:
+    """Scan generic DOM for pre-checked paid add-ons, late fees, and asymmetric CTA pairs."""
+    data = await page.evaluate(
+        """() => {
+            const addons = [];
+            const checks = [...document.querySelectorAll('input[type="checkbox"]:checked')];
+            for (const el of checks) {
+                const wrap = el.closest('label') || el.parentElement;
+                if (!wrap) continue;
+                const r = wrap.getBoundingClientRect();
+                if (r.width <= 0 || r.height <= 0) continue;
+                const label = (wrap.innerText || '').replace(/\\s+/g, ' ').trim();
+                if (!label || label.length > 180) continue;
+                const ignoreOpt = /privacy|terms|newsletter|whatsapp|sms|updates/i;
+                if (ignoreOpt.test(label) && !/₹|rs\\.?|inr/i.test(label)) continue;
+                const pm = label.match(/(?:₹|Rs\\.?|INR)\\s*([\\d,]+(?:\\.\\d{1,2})?)/i);
+                const price = pm ? parseFloat(pm[1].replace(/,/g, '')) : 0;
+                if (price > 0) {
+                    const sel = el.id ? `#${el.id}` : 'input[type="checkbox"]';
+                    addons.push({
+                        id: el.id || el.name || `addon-${addons.length + 1}`,
+                        label: label.slice(0, 120),
+                        price_inr: price,
+                        bbox: { x: r.x, y: r.y, width: r.width, height: r.height, selector: sel },
+                        dom_excerpt: el.outerHTML.slice(0, 240)
+                    });
+                }
+            }
+
+            const fees = [];
+            const feeRe = new RegExp(
+                '(platform|handling|processing|packaging|convenience|'
+                + 'shipping protection|cod)\\\\s*(?:fee|charge|protection)?'
+                + '[^\\\\n₹]{0,30}(?:₹|Rs\\\\.?|INR)\\\\s*([\\\\d,]+(?:\\\\.\\\\d{1,2})?)',
+                'i'
+            );
+            const rawText = document.body?.innerText || '';
+            const lines = rawText.split('\\n').map(l => l.trim()).filter(Boolean);
+            for (const line of lines) {
+                if (line.length > 120 || /gst|tax|included|free\\s+shipping/i.test(line)) continue;
+                const m = line.match(feeRe);
+                if (m) {
+                    const amt = parseFloat(m[2].replace(/,/g, ''));
+                    if (amt > 0 && amt < 5000) {
+                        fees.push({
+                            id: `fee-${fees.length + 1}`,
+                            label: m[1],
+                            amount_inr: amt,
+                            is_statutory: false,
+                            dom_excerpt: line
+                        });
+                    }
+                }
+            }
+            return { addons, fees };
+        }"""
+    )
+    addons = [
+        {
+            **a,
+            "step_name": step_name,
+            "checked": True,
+            "user_clicked": False,
+        }
+        for a in data.get("addons", [])
+    ]
+    return addons, data.get("fees", []), None
+
+
+async def _walk_generic_storefront(page: Page, target_url: str, run_dir: Path) -> list[StepCapture]:
+    """Generic best-effort traversal for unmodified public Indian e-commerce pages."""
+    steps: list[StepCapture] = []
+    await page.wait_for_timeout(2500)
+
+    wall = await _detect_bot_wall(page)
+    if wall:
+        shot = run_dir / "step_1.png"
+        await page.screenshot(path=str(shot))
+        return [
+            StepCapture(
+                step_index=1,
+                step_name="Storefront Access Check",
+                url=page.url,
+                screenshot_path=str(shot),
+                total_inr=None,
+                dom_excerpt=(
+                    f"Automated traversal stopped cleanly at anti-bot verification ({wall})."
+                ),
+            )
+        ]
+
+    price_1, _ = await _extract_generic_price(page, cart_mode=False)
+    timer_before, timer_bbox, timer_txt = await _extract_generic_timer(page)
+    timer_after: int | None = None
+    if timer_before is not None:
+        await page.wait_for_timeout(2200)
+        await page.reload(wait_until="domcontentloaded", timeout=MAX_STEP_TIMEOUT_MS)
+        await page.wait_for_timeout(2500)
+        timer_after, _, _ = await _extract_generic_timer(page)
+
+    shot_1 = run_dir / "step_1.png"
+    await page.screenshot(path=str(shot_1))
+    dom_1 = await page.evaluate(
+        "() => (document.querySelector('main')?.innerText || document.body?.innerText || '')"
+        ".replace(/\\s+/g, ' ').trim().slice(0, 900)"
+    )
+    steps.append(
+        StepCapture(
+            step_index=1,
+            step_name="Product & Pricing",
+            url=page.url,
+            screenshot_path=str(shot_1),
+            total_inr=price_1,
+            timer_before_reload_sec=timer_before,
+            timer_after_reload_sec=timer_after,
+            cta_pair={"timer_bbox": timer_bbox.model_dump()} if timer_bbox else None,
+            dom_excerpt=f"{timer_txt} | {dom_1}".strip(" |")[:1000],
+        )
+    )
+
+    atc = page.locator(
+        "form[action*='/cart/add'] button[type='submit']:visible, button[name='add']:visible, "
+        "button:has-text('Add to cart'):visible, button:has-text('Add To Cart'):visible, "
+        "button:has-text('Add to Bag'):visible"
+    ).first
+    if await atc.count() > 0:
+        with contextlib.suppress(Exception):
+            await atc.evaluate("el => el.scrollIntoView({block: 'center'})")
+            await page.wait_for_timeout(300)
+            await atc.click(timeout=8000)
+            await page.wait_for_timeout(2800)
+
+    addons_2, fees_2, _ = await _extract_generic_addons_and_fees(page, 2, "Cart & Add-ons")
+    price_2, _ = await _extract_generic_price(page, cart_mode=True)
+    if price_2 is None:
+        price_2 = price_1
+    shot_2 = run_dir / "step_2.png"
+    await page.screenshot(path=str(shot_2))
+    dom_2 = await page.evaluate(
+        """() => {
+            const el = document.querySelector('cart-drawer, #CartDrawer, [role="dialog"], main');
+            const raw = (el && el.innerText) || document.body?.innerText || '';
+            return raw.replace(/\\s+/g, ' ').trim().slice(0, 900);
+        }"""
+    )
+    steps.append(
+        StepCapture(
+            step_index=2,
+            step_name="Cart & Add-ons",
+            url=page.url,
+            screenshot_path=str(shot_2),
+            total_inr=price_2,
+            addons=addons_2,
+            late_fees=fees_2,
+            dom_excerpt=dom_2,
+        )
+    )
+
+    if "/cart" not in page.url:
+        with contextlib.suppress(Exception):
+            await page.goto(
+                urljoin(target_url, "/cart"),
+                wait_until="domcontentloaded",
+                timeout=MAX_STEP_TIMEOUT_MS,
+            )
+            await page.wait_for_timeout(2500)
+
+    wall_cart = await _detect_bot_wall(page)
+    if not wall_cart:
+        addons_3, fees_3, _ = await _extract_generic_addons_and_fees(page, 3, "Cart Summary")
+        price_3, _ = await _extract_generic_price(page, cart_mode=True)
+        if price_3 is None:
+            price_3 = price_2
+        shot_3 = run_dir / "step_3.png"
+        await page.screenshot(path=str(shot_3))
+        dom_3 = await page.evaluate(
+            "() => (document.querySelector('main')?.innerText || document.body?.innerText || '')"
+            ".replace(/\\s+/g, ' ').trim().slice(0, 900)"
+        )
+        steps.append(
+            StepCapture(
+                step_index=3,
+                step_name="Cart Summary",
+                url=page.url,
+                screenshot_path=str(shot_3),
+                total_inr=price_3,
+                addons=addons_3,
+                late_fees=fees_3,
+                dom_excerpt=dom_3,
+            )
+        )
+    return steps
 
 
 async def _block_heavy_routes(route: Route) -> None:
@@ -267,7 +587,14 @@ def cached_sandbox_steps(preset: str, target_url: str) -> list[StepCapture]:
 
 async def _walk_live_pages(page: Page, target_url: str, run_dir: Path) -> list[StepCapture]:
     steps: list[StepCapture] = []
-    await page.goto(target_url, wait_until="networkidle", timeout=MAX_STEP_TIMEOUT_MS)
+    await page.goto(target_url, wait_until="domcontentloaded", timeout=MAX_STEP_TIMEOUT_MS)
+    if await page.locator("[data-audit-price-total]").count() == 0:
+        with contextlib.suppress(Exception):
+            await page.locator("[data-audit-price-total]").first.wait_for(
+                state="visible", timeout=2500
+            )
+    if await page.locator("[data-audit-price-total]").count() == 0:
+        return await _walk_generic_storefront(page, target_url, run_dir)
 
     total_1_txt = await page.locator("[data-audit-price-total]").first.inner_text()
     timer_loc = page.locator("[data-audit-timer]").first
