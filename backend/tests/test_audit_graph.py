@@ -5,8 +5,11 @@ from __future__ import annotations
 import json
 import time
 
-from app.schemas_audit import BoundingBox, ProbeFinding, ProbeType
-from app.services import browser_runner, ccpa_mapper, llm
+import pytest
+
+from app.agents.graph import execute_audit_run
+from app.schemas_audit import AuditRunRequest, BoundingBox, ProbeFinding, ProbeType
+from app.services import browser_runner, ccpa_mapper, llm, trace
 from tests.conftest import timeout_error
 
 
@@ -141,3 +144,15 @@ def test_ssrf_url_rejected_and_health_reports_rss(client):
     hdata = health.json()["data"]
     assert "rss_mb" in hdata and isinstance(hdata["rss_mb"], float)
     assert hdata["browser_mode"] in {"cdp", "local_lean"}
+
+
+@pytest.mark.asyncio
+async def test_graph_blocks_ssrf_url_at_entry_node():
+    run_id = "run-ssrf-node"
+    trace.open_run(run_id)
+    req = AuditRunRequest(preset="custom", target_url="http://169.254.169.254/latest/meta-data")
+    final_state = await execute_audit_run(run_id, req, "http://169.254.169.254/latest/meta-data")
+    assert final_state.get("error")
+    assert any(
+        ev["node"] == "validate_target" and ev["status"] == "error" for ev in trace.events(run_id)
+    )
