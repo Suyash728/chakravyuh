@@ -344,6 +344,14 @@ export default function HomePage() {
                           "https://www.sugarcosmetics.com/products/ace-of-face-dewy-foundation",
                         ],
                         ["Minimalist", "https://beminimalist.co/products/salicylic-lha-2-cleanser"],
+                        [
+                          "The Moms Co.",
+                          "https://themomsco.com/products/natural-baby-lotion-200ml",
+                        ],
+                        [
+                          "Sirona",
+                          "https://thesirona.com/products/ovurx-midstream-urine-testing-pack-of-5",
+                        ],
                       ] as const
                     ).map(([label, url]) => (
                       <button
